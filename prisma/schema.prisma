@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  password       String?
+  name           String?
+  emailVerified  DateTime?
+  image          String?
+  goalCalories   Float     @default(2200)
+  goalProtein    Float     @default(160)
+  goalCarbs      Float     @default(220)
+  goalFat        Float     @default(70)
+  goalWeight     Float?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  meals          Meal[]
+  weightLogs     WeightLog[]
+  accounts       Account[]
+  sessions       Session[]
+}
+
+model Meal {
+  id            String      @id @default(cuid())
+  userId        String
+  rawInput      String
+  occurredAt    DateTime    @default(now())
+  totalCalories Float       @default(0)
+  totalProtein  Float       @default(0)
+  totalCarbs    Float       @default(0)
+  totalFat      Float       @default(0)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  foodEntries   FoodEntry[]
+
+  @@index([userId, occurredAt(sort: Desc)])
+}
+
+model FoodEntry {
+  id              String   @id @default(cuid())
+  mealId          String
+  name            String
+  quantity        String
+  grams           Float
+  calories        Float
+  protein         Float
+  carbs           Float
+  fat             Float
+  confidenceScore Float?
+  nutritionSource String?
+  createdAt       DateTime @default(now())
+  meal            Meal     @relation(fields: [mealId], references: [id], onDelete: Cascade)
+
+  @@index([mealId])
+}
+
+model WeightLog {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime
+  weight    Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date(sort: Asc)])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
