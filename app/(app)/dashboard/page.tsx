@@ -17,6 +17,7 @@ export default async function DashboardPage() {
     {
       title: "Calories",
       value: formatCalories(todayTotals.calories),
+      goalValue: formatCalories(goals.goalCalories),
       progress: (todayTotals.calories / goals.goalCalories) * 100,
       indicatorClassName: "bg-[hsl(var(--chart-calories))]",
       icon: Flame,
@@ -24,6 +25,7 @@ export default async function DashboardPage() {
     {
       title: "Protein",
       value: formatMacro(todayTotals.protein),
+      goalValue: formatMacro(goals.goalProtein),
       progress: (todayTotals.protein / goals.goalProtein) * 100,
       indicatorClassName: "bg-[hsl(var(--chart-protein))]",
       icon: Goal,
@@ -31,6 +33,7 @@ export default async function DashboardPage() {
     {
       title: "Carbs",
       value: formatMacro(todayTotals.carbs),
+      goalValue: formatMacro(goals.goalCarbs),
       progress: (todayTotals.carbs / goals.goalCarbs) * 100,
       indicatorClassName: "bg-[hsl(var(--chart-carbs))]",
       icon: Salad,
@@ -38,6 +41,7 @@ export default async function DashboardPage() {
     {
       title: "Fat",
       value: formatMacro(todayTotals.fat),
+      goalValue: formatMacro(goals.goalFat),
       progress: (todayTotals.fat / goals.goalFat) * 100,
       indicatorClassName: "bg-[hsl(var(--chart-fat))]",
       icon: Flame,
@@ -57,8 +61,11 @@ export default async function DashboardPage() {
               <CardTitle>{card.value}</CardTitle>
               <CardDescription>{round(card.progress, 0)}% of daily target</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3">
               <Progress value={card.progress} indicatorClassName={card.indicatorClassName} />
+              <p className="text-sm font-medium text-muted-foreground">
+                {card.value} / {card.goalValue}
+              </p>
             </CardContent>
           </Card>
         ))}

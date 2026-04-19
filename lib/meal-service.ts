@@ -36,7 +36,7 @@ export type SavedMealResponse = Meal & {
   analysis: MealAnalysis;
 };
 
-export async function createMealFromText(userId: string, rawInput: string, occurredAt = new Date()) {
+async function analyzeMealText(rawInput: string) {
   const parsedFoods = await parseMealInput(rawInput);
   const analysis = await analyzeStructuredMeal(parsedFoods);
 
@@ -50,38 +50,37 @@ export async function createMealFromText(userId: string, rawInput: string, occur
     });
   }
 
-  const savedMeal = await prisma.meal.create({
-    data: {
-      userId,
-      rawInput,
-      occurredAt,
-      totalCalories: round(analysis.meal_totals.calories, 1),
-      totalProtein: round(analysis.meal_totals.protein_g, 1),
-      totalCarbs: round(analysis.meal_totals.carbs_g, 1),
-      totalFat: round(analysis.meal_totals.fat_g, 1),
-      foodEntries: {
-        create: analysis.items.map((item) => ({
-          name: item.normalized_food,
-          quantity: `${item.quantity} ${item.unit}`.trim(),
-          grams: item.grams,
-          calories: item.estimated_nutrition.calories,
-          protein: item.estimated_nutrition.protein_g,
-          carbs: item.estimated_nutrition.carbs_g,
-          fat: item.estimated_nutrition.fat_g,
-          confidenceScore: item.confidence_score / 100,
-          nutritionSource: item.nutrition_source,
-        })),
-      },
-    },
-    include: {
-      foodEntries: {
-        orderBy: {
-          createdAt: "asc",
-        },
-      },
-    },
-  });
+  return analysis;
+}
 
+function mapAnalysisFoodEntries(analysis: MealAnalysis) {
+  return analysis.items.map((item) => ({
+    name: item.normalized_food,
+    quantity: `${item.quantity} ${item.unit}`.trim(),
+    grams: item.grams,
+    calories: item.estimated_nutrition.calories,
+    protein: item.estimated_nutrition.protein_g,
+    carbs: item.estimated_nutrition.carbs_g,
+    fat: item.estimated_nutrition.fat_g,
+    confidenceScore: item.confidence_score / 100,
+    nutritionSource: item.nutrition_source,
+  }));
+}
+
+function decorateMealWithAnalysis<T extends Meal & {
+  foodEntries: Array<{
+    id: string;
+    name: string;
+    quantity: string;
+    grams: number;
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    confidenceScore: number | null;
+    nutritionSource: string | null;
+  }>;
+}>(savedMeal: T, analysis: MealAnalysis): SavedMealResponse {
   return {
     ...savedMeal,
     foodEntries: savedMeal.foodEntries.map((entry, index) => {
@@ -99,6 +98,100 @@ export async function createMealFromText(userId: string, rawInput: string, occur
     }),
     analysis,
   };
+}
+
+export async function createMealFromText(userId: string, rawInput: string, occurredAt = new Date()) {
+  const analysis = await analyzeMealText(rawInput);
+
+  const savedMeal = await prisma.meal.create({
+    data: {
+      userId,
+      rawInput,
+      occurredAt,
+      totalCalories: round(analysis.meal_totals.calories, 1),
+      totalProtein: round(analysis.meal_totals.protein_g, 1),
+      totalCarbs: round(analysis.meal_totals.carbs_g, 1),
+      totalFat: round(analysis.meal_totals.fat_g, 1),
+      foodEntries: {
+        create: mapAnalysisFoodEntries(analysis),
+      },
+    },
+    include: {
+      foodEntries: {
+        orderBy: {
+          createdAt: "asc",
+        },
+      },
+    },
+  });
+
+  return decorateMealWithAnalysis(savedMeal, analysis);
+}
+
+export async function repromptMeal(userId: string, mealId: string) {
+  const existingMeal = await prisma.meal.findFirst({
+    where: {
+      id: mealId,
+      userId,
+    },
+    include: {
+      foodEntries: {
+        orderBy: {
+          createdAt: "asc",
+        },
+      },
+    },
+  });
+
+  if (!existingMeal) {
+    throw new Error("Meal not found.");
+  }
+
+  const analysis = await analyzeMealText(existingMeal.rawInput);
+
+  const updatedMeal = await prisma.meal.update({
+    where: {
+      id: mealId,
+    },
+    data: {
+      totalCalories: round(analysis.meal_totals.calories, 1),
+      totalProtein: round(analysis.meal_totals.protein_g, 1),
+      totalCarbs: round(analysis.meal_totals.carbs_g, 1),
+      totalFat: round(analysis.meal_totals.fat_g, 1),
+      foodEntries: {
+        deleteMany: {},
+        create: mapAnalysisFoodEntries(analysis),
+      },
+    },
+    include: {
+      foodEntries: {
+        orderBy: {
+          createdAt: "asc",
+        },
+      },
+    },
+  });
+
+  return decorateMealWithAnalysis(updatedMeal, analysis);
+}
+
+export async function deleteMeal(userId: string, mealId: string) {
+  const existingMeal = await prisma.meal.findFirst({
+    where: {
+      id: mealId,
+      userId,
+    },
+  });
+
+  if (!existingMeal) {
+    throw new Error("Meal not found.");
+  }
+
+  await prisma.meal.delete({
+    where: {
+      id: mealId,
+    },
+  });
 }
 
 export function sumMeals<T extends { totalCalories: number; totalProtein: number; totalCarbs: number; totalFat: number }>(

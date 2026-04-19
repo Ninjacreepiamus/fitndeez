@@ -8,17 +8,19 @@ import { Input } from "@/components/ui/input";
 type WeightLogRecord = {
   id: string;
   date: string;
+  dateKey?: string;
   weight: number;
 };
 
 type WeightEntryEditorProps = {
   date: string;
+  dateKey: string;
   weight: number | null;
   compact?: boolean;
   onSaved?: (nextWeightLog: WeightLogRecord | null) => void;
 };
 
-export function WeightEntryEditor({ date, weight, compact = false, onSaved }: WeightEntryEditorProps) {
+export function WeightEntryEditor({ date, dateKey, weight, compact = false, onSaved }: WeightEntryEditorProps) {
   const [value, setValue] = useState(weight ? String(weight) : "");
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -39,6 +41,7 @@ export function WeightEntryEditor({ date, weight, compact = false, onSaved }: We
         },
         body: JSON.stringify({
           date,
+          dateKey,
           weight: value.trim() ? Number(value) : null,
         }),
       });

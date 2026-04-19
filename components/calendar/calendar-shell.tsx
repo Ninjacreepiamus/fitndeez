@@ -40,6 +40,7 @@ import { AddMealForm } from "@/components/meals/add-meal-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatDateKeyFromDate, storedDateToDateKey } from "@/lib/date-keys";
 import { cn, formatCalories, formatWeight } from "@/lib/utils";
 
 type MealRecord = {
@@ -55,6 +56,7 @@ type MealRecord = {
 type WeightLogRecord = {
   id: string;
   date: string;
+  dateKey?: string;
   weight: number;
 };
 
@@ -233,7 +235,7 @@ export function CalendarShell({
 
   const weightsByDate = useMemo(() => {
     return weightLogs.reduce<Record<string, WeightLogRecord>>((accumulator, weightLog) => {
-      accumulator[formatDayKey(weightLog.date)] = weightLog;
+      accumulator[weightLog.dateKey ?? storedDateToDateKey(weightLog.date)] = weightLog;
       return accumulator;
     }, {});
   }, [weightLogs]);
@@ -275,16 +277,20 @@ export function CalendarShell({
   }
 
   function handleWeightSaved(day: Date, nextWeightLog: WeightLogRecord | null) {
-    const key = formatDayKey(day);
+    const key = formatDateKeyFromDate(day);
 
     setWeightLogs((current) => {
-      const remaining = current.filter((entry) => formatDayKey(entry.date) !== key);
+      const remaining = current.filter((entry) => (entry.dateKey ?? storedDateToDateKey(entry.date)) !== key);
       return nextWeightLog ? [...remaining, nextWeightLog].sort((left, right) => left.date.localeCompare(right.date)) : remaining;
     });
   }
 
   function handleMealSaved(meal: MealRecord | EditableMealRecord) {
     setMeals((current) => [...current.filter((entry) => entry.id !== meal.id), meal].sort((left, right) => left.occurredAt.localeCompare(right.occurredAt)));
+  }
+
+  function handleMealDeleted(mealId: string) {
+    setMeals((current) => current.filter((entry) => entry.id !== mealId));
   }
 
   function openDay(day: Date) {
@@ -327,7 +333,7 @@ export function CalendarShell({
       return (
         <div className="space-y-3">
           {entries.map((meal) => (
-            <EditableMealCard key={meal.id} meal={meal} onSaved={handleMealSaved} />
+            <EditableMealCard key={meal.id} meal={meal} onSaved={handleMealSaved} onDeleted={handleMealDeleted} />
           ))}
         </div>
       );
@@ -337,13 +343,14 @@ export function CalendarShell({
       <div className="space-y-2">
         {entries.map((meal) => (
           <div key={meal.id} className="rounded-2xl border bg-background/70 p-3">
-            <div className="flex items-start justify-between gap-3">
+            <div className="space-y-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{meal.rawInput}</p>
                 <p className="text-xs text-muted-foreground">{formatCalories(meal.totalCalories)}</p>
               </div>
-              <div className="w-24 shrink-0">
-                <MealTimeEditor mealId={meal.id} occurredAt={meal.occurredAt} compact />
+              <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
+                <span>{format(parseISO(meal.occurredAt), "h:mm a")}</span>
+                <span>Meal logged</span>
               </div>
             </div>
           </div>
@@ -451,7 +458,14 @@ export function CalendarShell({
                     <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{format(day, "EEE")}</p>
                     <CardTitle className="text-lg">{format(day, "d")}</CardTitle>
                   </button>
-                  {renderWeightBadge(day)}
+                  <div className="space-y-1 text-sm">
+                    <p className="font-medium text-foreground">
+                      Weight: {weightsByDate[formatDayKey(day)] ? formatWeight(weightsByDate[formatDayKey(day)].weight) : "No weigh-in"}
+                    </p>
+                    <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
+                      {mealsByDate[formatDayKey(day)]?.length ?? 0} meals logged
+                    </p>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {renderMealList(day, true)}
@@ -474,6 +488,7 @@ export function CalendarShell({
               <WeightEntryEditor
                 key={formatDayKey(selectedDate)}
                 date={selectedDate.toISOString()}
+                dateKey={formatDateKeyFromDate(selectedDate)}
                 weight={weightsByDate[formatDayKey(selectedDate)]?.weight ?? null}
                 onSaved={(nextWeightLog) => handleWeightSaved(selectedDate, nextWeightLog)}
               />

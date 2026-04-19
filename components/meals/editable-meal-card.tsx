@@ -22,13 +22,14 @@ export type EditableMealRecord = {
 type EditableMealCardProps = {
   meal: EditableMealRecord;
   onSaved?: (meal: EditableMealRecord) => void;
+  onDeleted?: (mealId: string) => void;
 };
 
 function toLocalDateTimeValue(value: string) {
   return format(parseISO(value), "yyyy-MM-dd'T'HH:mm");
 }
 
-export function EditableMealCard({ meal, onSaved }: EditableMealCardProps) {
+export function EditableMealCard({ meal, onSaved, onDeleted }: EditableMealCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +102,51 @@ export function EditableMealCard({ meal, onSaved }: EditableMealCardProps) {
       onSaved?.(data.meal);
       setMessage("Meal updated.");
       setIsEditing(false);
+    });
+  }
+
+  function repromptMeal() {
+    setError(null);
+    setMessage(null);
+
+    startTransition(async () => {
+      const response = await fetch(`/api/meals/${meal.id}`, {
+        method: "POST",
+      });
+
+      const data = (await response.json()) as {
+        error?: string;
+        meal?: EditableMealRecord;
+      };
+
+      if (!response.ok || !data.meal) {
+        setError(data.error ?? "Couldn’t reprompt meal.");
+        return;
+      }
+
+      onSaved?.(data.meal);
+      setMessage("Meal re-analyzed.");
+      setIsEditing(false);
+    });
+  }
+
+  function removeMeal() {
+    setError(null);
+    setMessage(null);
+
+    startTransition(async () => {
+      const response = await fetch(`/api/meals/${meal.id}`, {
+        method: "DELETE",
+      });
+
+      const data = (await response.json()) as { error?: string };
+
+      if (!response.ok) {
+        setError(data.error ?? "Couldn’t delete meal.");
+        return;
+      }
+
+      onDeleted?.(meal.id);
     });
   }
 
@@ -178,6 +224,18 @@ export function EditableMealCard({ meal, onSaved }: EditableMealCardProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">{error ?? message ?? "Edit the saved prompt, macros, and timestamp for this meal."}</p>
             <div className="flex gap-2">
+              <Button type="button" variant="outline" disabled={isPending} onClick={repromptMeal}>
+                {isPending ? "Working..." : "Reprompt"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="border-destructive/30 text-destructive hover:bg-destructive/10"
+                disabled={isPending}
+                onClick={removeMeal}
+              >
+                Delete meal
+              </Button>
               <Button type="button" variant="ghost" onClick={() => {
                 resetValues();
                 setIsEditing(false);

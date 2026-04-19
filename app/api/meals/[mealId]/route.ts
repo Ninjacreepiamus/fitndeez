@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getSession } from "@/lib/auth";
+import { deleteMeal, repromptMeal } from "@/lib/meal-service";
 import { prisma } from "@/lib/prisma";
 
 const updateMealSchema = z.object({
@@ -63,4 +64,40 @@ export async function PATCH(request: Request, context: { params: Promise<{ mealI
   });
 
   return NextResponse.json({ meal: updatedMeal });
+}
+
+export async function POST(_: Request, context: { params: Promise<{ mealId: string }> }) {
+  const session = await getSession();
+
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { mealId } = await context.params;
+    const meal = await repromptMeal(session.user.id, mealId);
+
+    return NextResponse.json({ meal });
+  } catch (error) {
+    console.error("Meal reprompt failed", error);
+    return NextResponse.json({ error: "We couldn’t re-analyze that meal right now." }, { status: 500 });
+  }
+}
+
+export async function DELETE(_: Request, context: { params: Promise<{ mealId: string }> }) {
+  const session = await getSession();
+
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { mealId } = await context.params;
+    await deleteMeal(session.user.id, mealId);
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Meal delete failed", error);
+    return NextResponse.json({ error: "We couldn’t delete that meal right now." }, { status: 500 });
+  }
 }
