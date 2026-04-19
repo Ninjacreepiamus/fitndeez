@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, House, Plus, SlidersHorizontal } from "lucide-react";
+import { CalendarDays, ChartNoAxesCombined, House, Plus, SlidersHorizontal } from "lucide-react";
 
 import { BottomNav } from "@/components/bottom-nav";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -28,6 +28,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Link href="/calendar" className="hidden md:block">
               <Button variant="ghost" size="icon" aria-label="Open calendar">
                 <CalendarDays className="size-4" />
+              </Button>
+            </Link>
+            <Link href="/charts" className="hidden md:block">
+              <Button variant="ghost" size="icon" aria-label="Open charts">
+                <ChartNoAxesCombined className="size-4" />
               </Button>
             </Link>
             <Link href="/goals" className="hidden md:block">

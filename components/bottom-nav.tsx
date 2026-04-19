@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, LayoutDashboard, PlusSquare, SlidersHorizontal } from "lucide-react";
+import { CalendarDays, ChartNoAxesCombined, LayoutDashboard, SlidersHorizontal } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 const items = [
   { href: "/dashboard", label: "Today", icon: LayoutDashboard },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/meals/new", label: "Add", icon: PlusSquare },
+  { href: "/charts", label: "Charts", icon: ChartNoAxesCombined },
   { href: "/goals", label: "Goals", icon: SlidersHorizontal },
 ];
 

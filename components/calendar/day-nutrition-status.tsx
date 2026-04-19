@@ -108,17 +108,30 @@ export function DayNutritionStatus({ totals, goals, compact = false }: DayNutrit
           <div
             key={metric.key}
             className={cn(
-              "rounded-2xl border px-2 py-2 text-center",
-              compact ? "min-h-16" : "min-h-20",
+              "rounded-2xl border text-center",
+              compact ? "flex min-h-12 items-center justify-center px-2 py-2" : "min-h-24 px-3 py-3",
               statusStyles(status),
             )}
             title={`${metric.label}: ${Math.round(metric.value)} of ${Math.round(metric.goal)}`}
           >
-            <div className="flex items-center justify-center gap-1">
-              <Icon className="size-3.5" />
-              <StatusIcon status={status} />
-            </div>
-            <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em]">{metric.label}</p>
+            {compact ? (
+              <div className="flex items-center justify-center gap-1.5">
+                <Icon className="size-4" />
+                <StatusIcon status={status} />
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-center gap-1">
+                  <Icon className="size-3.5" />
+                  <StatusIcon status={status} />
+                </div>
+                <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em]">{metric.label}</p>
+                <p className="mt-2 text-xs font-medium">
+                  Logged {Math.round(metric.value)}
+                </p>
+                <p className="text-xs text-muted-foreground">/ {Math.round(metric.goal)}</p>
+              </>
+            )}
           </div>
         );
       })}

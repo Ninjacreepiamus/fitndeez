@@ -25,7 +25,6 @@ import {
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
-  LineChart,
   Rows3,
   SunMedium,
 } from "lucide-react";
@@ -34,7 +33,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DayNutritionStatus } from "@/components/calendar/day-nutrition-status";
 import { MealTimeEditor } from "@/components/calendar/meal-time-editor";
 import { WeightEntryEditor } from "@/components/calendar/weight-entry-editor";
-import { WeightTrendChart } from "@/components/calendar/weight-trend-chart";
 import { EditableMealCard, type EditableMealRecord } from "@/components/meals/editable-meal-card";
 import { AddMealForm } from "@/components/meals/add-meal-form";
 import { Badge } from "@/components/ui/badge";
@@ -186,7 +184,6 @@ export function CalendarShell({
   const [meals, setMeals] = useState(initialMeals);
   const [weightLogs, setWeightLogs] = useState(initialWeightLogs);
   const [loading, setLoading] = useState(false);
-  const [showWeightChart, setShowWeightChart] = useState(true);
   const latestRequestRef = useRef(0);
 
   const range = useMemo(() => rangeFor(selectedDate, view), [selectedDate, view]);
@@ -393,10 +390,6 @@ export function CalendarShell({
             <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={jumpToToday}>
               Today
             </Button>
-            <Button type="button" variant={showWeightChart ? "default" : "outline"} size="sm" className="rounded-full" onClick={() => setShowWeightChart((current) => !current)}>
-              <LineChart className="size-4" />
-              {showWeightChart ? "Hide chart" : "Show chart"}
-            </Button>
             <Button type="button" variant="outline" size="icon" className="rounded-full" onClick={() => shift("prev")}>
               <ChevronLeft className="size-4" />
             </Button>
@@ -406,8 +399,6 @@ export function CalendarShell({
           </div>
         </CardHeader>
       </Card>
-
-      {showWeightChart ? <WeightTrendChart logs={weightLogs} goalWeight={goals.goalWeight} /> : null}
 
       {loading ? <p className="text-sm text-muted-foreground">Loading meals and weigh-ins...</p> : null}
 
