@@ -25,7 +25,8 @@ export function WeightEntryEditor({ date, weight, compact = false, onSaved }: We
 
   useEffect(() => {
     setValue(weight ? String(weight) : "");
-  }, [weight]);
+    setMessage(null);
+  }, [date, weight]);
 
   function saveWeight() {
     setMessage(null);

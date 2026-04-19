@@ -4,6 +4,7 @@ import {
   addDays,
   addMonths,
   addWeeks,
+  endOfDay,
   endOfMonth,
   endOfWeek,
   format,
@@ -28,12 +29,13 @@ import {
   Rows3,
   SunMedium,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { DayNutritionStatus } from "@/components/calendar/day-nutrition-status";
 import { MealTimeEditor } from "@/components/calendar/meal-time-editor";
 import { WeightEntryEditor } from "@/components/calendar/weight-entry-editor";
 import { WeightTrendChart } from "@/components/calendar/weight-trend-chart";
+import { EditableMealCard, type EditableMealRecord } from "@/components/meals/editable-meal-card";
 import { AddMealForm } from "@/components/meals/add-meal-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -82,7 +84,7 @@ const viewOptions: Array<{ value: CalendarView; label: string; icon: React.Compo
 
 function rangeFor(date: Date, view: CalendarView) {
   if (view === "day") {
-    return { start: startOfDay(date), end: startOfDay(date) };
+    return { start: startOfDay(date), end: endOfDay(date) };
   }
 
   if (view === "week") {
@@ -103,7 +105,7 @@ function daysForRange(start: Date, end: Date) {
   let cursor = start;
 
   while (cursor <= end) {
-    days.push(cursor);
+    days.push(new Date(cursor));
     cursor = addDays(cursor, 1);
   }
 
@@ -183,12 +185,16 @@ export function CalendarShell({
   const [weightLogs, setWeightLogs] = useState(initialWeightLogs);
   const [loading, setLoading] = useState(false);
   const [showWeightChart, setShowWeightChart] = useState(true);
+  const latestRequestRef = useRef(0);
 
   const range = useMemo(() => rangeFor(selectedDate, view), [selectedDate, view]);
   const days = useMemo(() => daysForRange(range.start, range.end), [range]);
+  const rangeKey = useMemo(() => `${view}:${range.start.toISOString()}:${range.end.toISOString()}`, [range.end, range.start, view]);
 
   useEffect(() => {
     async function loadCalendarData() {
+      const requestId = latestRequestRef.current + 1;
+      latestRequestRef.current = requestId;
       setLoading(true);
 
       const mealParams = new URLSearchParams({
@@ -204,13 +210,17 @@ export function CalendarShell({
       const mealData = (await mealResponse.json()) as { meals: MealRecord[] };
       const weightData = (await weightResponse.json()) as { weightLogs: WeightLogRecord[] };
 
+      if (requestId !== latestRequestRef.current) {
+        return;
+      }
+
       setMeals(mealData.meals ?? []);
       setWeightLogs(weightData.weightLogs ?? []);
       setLoading(false);
     }
 
     loadCalendarData();
-  }, [range.end, range.start]);
+  }, [rangeKey, selectedDate, view, range.end, range.start]);
 
   const mealsByDate = useMemo(() => {
     return meals.reduce<Record<string, MealRecord[]>>((accumulator, meal) => {
@@ -273,12 +283,12 @@ export function CalendarShell({
     });
   }
 
-  function handleMealSaved(meal: MealRecord) {
+  function handleMealSaved(meal: MealRecord | EditableMealRecord) {
     setMeals((current) => [...current.filter((entry) => entry.id !== meal.id), meal].sort((left, right) => left.occurredAt.localeCompare(right.occurredAt)));
   }
 
   function openDay(day: Date) {
-    setSelectedDate(day);
+    setSelectedDate(new Date(day));
     setView("day");
   }
 
@@ -313,6 +323,16 @@ export function CalendarShell({
       return compact ? <p className="text-xs text-muted-foreground">No meals logged.</p> : <p className="text-sm text-muted-foreground">No meals logged.</p>;
     }
 
+    if (!compact) {
+      return (
+        <div className="space-y-3">
+          {entries.map((meal) => (
+            <EditableMealCard key={meal.id} meal={meal} onSaved={handleMealSaved} />
+          ))}
+        </div>
+      );
+    }
+
     return (
       <div className="space-y-2">
         {entries.map((meal) => (
@@ -340,8 +360,11 @@ export function CalendarShell({
             <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">Meal calendar</p>
             <CardTitle className="mt-2 flex items-center gap-2 text-3xl">
               <CalendarDays className="size-6 text-primary" />
-              {view === "month" ? format(selectedDate, "MMMM yyyy") : format(range.start, "MMM d")}
-              {view !== "day" ? ` - ${format(range.end, "MMM d")}` : null}
+              {view === "month"
+                ? format(selectedDate, "MMMM yyyy")
+                : view === "week"
+                  ? `${format(range.start, "MMM d")} - ${format(range.end, "MMM d")}`
+                  : format(selectedDate, "MMMM d, yyyy")}
             </CardTitle>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -449,6 +472,7 @@ export function CalendarShell({
                 <CardTitle className="text-2xl">{format(selectedDate, "MMMM d, yyyy")}</CardTitle>
               </div>
               <WeightEntryEditor
+                key={formatDayKey(selectedDate)}
                 date={selectedDate.toISOString()}
                 weight={weightsByDate[formatDayKey(selectedDate)]?.weight ?? null}
                 onSaved={(nextWeightLog) => handleWeightSaved(selectedDate, nextWeightLog)}

@@ -1,9 +1,9 @@
 import type { Meal } from "@prisma/client";
 
+import { analyzeStructuredMeal } from "@/lib/nutrition/estimator";
+import type { MealAnalysis } from "@/lib/nutrition/types";
 import { parseMealInput } from "@/lib/meal-parser";
 import { prisma } from "@/lib/prisma";
-import { estimateGrams } from "@/lib/quantity";
-import { lookupNutrition } from "@/lib/usda";
 import { round } from "@/lib/utils";
 
 export type SavedMealResponse = Meal & {
@@ -18,75 +18,59 @@ export type SavedMealResponse = Meal & {
     fat: number;
     confidenceScore: number | null;
     nutritionSource: string | null;
+    confidence?: "high" | "medium" | "low";
+    explanation?: string;
+    flags?: string[];
+    range?: {
+      calories_min: number;
+      calories_max: number;
+      protein_g_min: number;
+      protein_g_max: number;
+      carbs_g_min: number;
+      carbs_g_max: number;
+      fat_g_min: number;
+      fat_g_max: number;
+    };
+    selectionLog?: string[];
   }>;
+  analysis: MealAnalysis;
 };
 
 export async function createMealFromText(userId: string, rawInput: string, occurredAt = new Date()) {
   const parsedFoods = await parseMealInput(rawInput);
-  const enrichedFoods = await Promise.all(
-    parsedFoods.map(async (item) => {
-      const grams = item.estimatedGrams || estimateGrams(item.quantity);
-      let match = null;
+  const analysis = await analyzeStructuredMeal(parsedFoods);
 
-      try {
-        match = await lookupNutrition(item.food, grams);
-      } catch (error) {
-        console.error("Nutrition lookup failed", {
-          food: item.food,
-          grams,
-          error,
-        });
-      }
+  for (const item of analysis.items) {
+    console.info("[nutrition-estimator]", {
+      input: item.input,
+      normalized_food: item.normalized_food,
+      confidence: item.confidence,
+      flags: item.flags,
+      selection_log: item.selection_log,
+    });
+  }
 
-      if (!match) {
-        return {
-          name: item.food,
-          quantity: item.quantity,
-          grams,
-          calories: 0,
-          protein: 0,
-          carbs: 0,
-          fat: 0,
-          confidenceScore: 0,
-          nutritionSource: "No USDA match found",
-        };
-      }
-
-      return {
-        name: item.food,
-        quantity: item.quantity,
-        grams,
-        calories: match.calories,
-        protein: match.protein,
-        carbs: match.carbs,
-        fat: match.fat,
-        confidenceScore: match.confidence,
-        nutritionSource: match.source,
-      };
-    }),
-  );
-
-  const totals = enrichedFoods.reduce(
-    (accumulator, item) => ({
-      calories: accumulator.calories + item.calories,
-      protein: accumulator.protein + item.protein,
-      carbs: accumulator.carbs + item.carbs,
-      fat: accumulator.fat + item.fat,
-    }),
-    { calories: 0, protein: 0, carbs: 0, fat: 0 },
-  );
-
-  return prisma.meal.create({
+  const savedMeal = await prisma.meal.create({
     data: {
       userId,
       rawInput,
       occurredAt,
-      totalCalories: round(totals.calories, 1),
-      totalProtein: round(totals.protein, 1),
-      totalCarbs: round(totals.carbs, 1),
-      totalFat: round(totals.fat, 1),
+      totalCalories: round(analysis.meal_totals.calories, 1),
+      totalProtein: round(analysis.meal_totals.protein_g, 1),
+      totalCarbs: round(analysis.meal_totals.carbs_g, 1),
+      totalFat: round(analysis.meal_totals.fat_g, 1),
       foodEntries: {
-        create: enrichedFoods,
+        create: analysis.items.map((item) => ({
+          name: item.normalized_food,
+          quantity: `${item.quantity} ${item.unit}`.trim(),
+          grams: item.grams,
+          calories: item.estimated_nutrition.calories,
+          protein: item.estimated_nutrition.protein_g,
+          carbs: item.estimated_nutrition.carbs_g,
+          fat: item.estimated_nutrition.fat_g,
+          confidenceScore: item.confidence_score / 100,
+          nutritionSource: item.nutrition_source,
+        })),
       },
     },
     include: {
@@ -97,6 +81,24 @@ export async function createMealFromText(userId: string, rawInput: string, occur
       },
     },
   });
+
+  return {
+    ...savedMeal,
+    foodEntries: savedMeal.foodEntries.map((entry, index) => {
+      const analysisItem = analysis.items[index];
+
+      return {
+        ...entry,
+        quantity: `${analysisItem.quantity} ${analysisItem.unit}`.trim(),
+        confidence: analysisItem.confidence,
+        explanation: analysisItem.explanation,
+        flags: analysisItem.flags,
+        range: analysisItem.range,
+        selectionLog: analysisItem.selection_log,
+      };
+    }),
+    analysis,
+  };
 }
 
 export function sumMeals<T extends { totalCalories: number; totalProtein: number; totalCarbs: number; totalFat: number }>(

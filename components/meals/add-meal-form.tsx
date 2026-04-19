@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,7 +26,22 @@ type MealApiResponse = {
       carbs: number;
       fat: number;
       nutritionSource: string | null;
+      confidence?: "high" | "medium" | "low";
+      explanation?: string;
+      flags?: string[];
+      range?: {
+        calories_min: number;
+        calories_max: number;
+      };
     }>;
+    analysis?: {
+      overall_confidence: "high" | "medium" | "low";
+      flags: string[];
+      range?: {
+        calories_min: number;
+        calories_max: number;
+      };
+    };
   };
 };
 
@@ -114,6 +130,16 @@ export function AddMealForm({
           <CardHeader>
             <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">Saved meal</p>
             <CardTitle>{result.rawInput}</CardTitle>
+            {result.analysis ? (
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                <Badge>Confidence: {result.analysis.overall_confidence}</Badge>
+                {result.analysis.range ? (
+                  <Badge className="bg-secondary text-secondary-foreground">
+                    Range {result.analysis.range.calories_min}-{result.analysis.range.calories_max} Calories
+                  </Badge>
+                ) : null}
+              </div>
+            ) : null}
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -148,8 +174,24 @@ export function AddMealForm({
                   <p className="mt-2 text-xs text-muted-foreground">
                     P {formatMacro(entry.protein)} • C {formatMacro(entry.carbs)} • F {formatMacro(entry.fat)}
                   </p>
+                  {entry.confidence ? (
+                    <p className="mt-2 text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                      Confidence: {entry.confidence}
+                    </p>
+                  ) : null}
+                  {entry.range ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Estimated range: {entry.range.calories_min}-{entry.range.calories_max} Calories
+                    </p>
+                  ) : null}
                   {entry.nutritionSource ? (
                     <p className="mt-2 text-xs text-muted-foreground">Source: {entry.nutritionSource}</p>
+                  ) : null}
+                  {entry.explanation ? (
+                    <p className="mt-2 text-xs text-muted-foreground">{entry.explanation}</p>
+                  ) : null}
+                  {entry.flags && entry.flags.length > 0 ? (
+                    <p className="mt-2 text-xs text-muted-foreground">Flags: {entry.flags.join(", ")}</p>
                   ) : null}
                 </div>
               ))}

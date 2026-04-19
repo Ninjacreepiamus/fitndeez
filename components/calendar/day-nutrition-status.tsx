@@ -1,6 +1,6 @@
 "use client";
 
-import { Beef, Check, ChevronDown, ChevronUp, Flame, Wheat } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Drumstick, Flame, Popcorn, Wheat } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -78,7 +78,7 @@ export function DayNutritionStatus({ totals, goals, compact = false }: DayNutrit
     {
       key: "protein",
       label: "Protein",
-      icon: Beef,
+      icon: Drumstick,
       value: totals.protein,
       goal: goals.goalProtein,
     },
@@ -92,7 +92,7 @@ export function DayNutritionStatus({ totals, goals, compact = false }: DayNutrit
     {
       key: "fat",
       label: "Fat",
-      icon: Flame,
+      icon: Popcorn,
       value: totals.fat,
       goal: goals.goalFat,
     },
