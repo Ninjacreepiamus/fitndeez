@@ -16,6 +16,7 @@ function detectFoodProfile(food: string) {
   if (value.includes("onion ring")) return "onion_rings";
   if (value.includes("french fry") || value.includes("fries")) return "fries";
   if (value.includes("pizza")) return "pizza";
+  if (value.includes("burger") || value.includes("big mac")) return "burger";
   if (value.includes("mac and cheese") || value.includes("macaroni and cheese")) return "mac_and_cheese";
   if (value.includes("pasta") || value.includes("spaghetti") || value.includes("penne") || value.includes("macaroni")) return "pasta";
   return "generic";
@@ -39,6 +40,8 @@ function expectedCalories(item: StructuredMealItem) {
       return { min: item.quantity * 180, max: item.quantity * 320 };
     case "fries":
       return { min: item.quantity * 180, max: item.quantity * 450 };
+    case "burger":
+      return { min: item.quantity * 350, max: item.quantity * 750 };
     default:
       return null;
   }

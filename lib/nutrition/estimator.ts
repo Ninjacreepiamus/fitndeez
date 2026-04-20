@@ -21,6 +21,7 @@ function detectFoodProfile(food: string) {
   if (value.includes("onion ring")) return "onion_rings";
   if (value.includes("french fry") || value.includes("fries")) return "fries";
   if (value.includes("pizza")) return "pizza";
+  if (value.includes("burger") || value.includes("big mac")) return "burger";
   if (value.includes("mac and cheese") || value.includes("macaroni and cheese")) return "mac_and_cheese";
   if (value.includes("pasta") || value.includes("spaghetti") || value.includes("penne") || value.includes("macaroni")) return "pasta";
   return "generic";
@@ -126,6 +127,31 @@ function fallbackNutritionForItem(item: StructuredMealItem): SelectedNutritionSo
           carbs_g: 33,
           fat_g: 10,
         },
+      };
+    case "burger":
+      return {
+        name: item.normalized_food.includes("big mac") ? "Big Mac style burger" : "Generic burger",
+        source: "Heuristic fallback",
+        confidence_score: item.normalized_food.includes("big mac") ? 0.52 : 0.45,
+        matched_query: item.normalized_food,
+        selection_log: [
+          item.normalized_food.includes("big mac")
+            ? "No strong USDA candidate found, so a Big Mac style burger reference profile was used."
+            : "No strong USDA candidate found, so a generic burger profile was used.",
+        ],
+        per_100g: item.normalized_food.includes("big mac")
+          ? {
+              calories: 268,
+              protein_g: 11.5,
+              carbs_g: 21,
+              fat_g: 15.5,
+            }
+          : {
+              calories: 295,
+              protein_g: 14,
+              carbs_g: 20,
+              fat_g: 18,
+            },
       };
     case "mac_and_cheese":
       return {

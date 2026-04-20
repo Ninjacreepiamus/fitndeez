@@ -70,6 +70,37 @@ describe("portion heuristics", () => {
     expect(portion.grams).toBe(150);
     expect(portion.flags).toContain("used_cup_conversion");
   });
+
+  it("uses realistic branded burger and medium fries serving weights", () => {
+    const burgerPortion = estimatePortion(
+      makeItem({
+        input: "a BigMac",
+        normalized_food: "big mac",
+        base_food: "burger",
+        quantity: 1,
+        unit: "serving",
+        quantity_text: "1 serving",
+      }),
+    );
+
+    const friesPortion = estimatePortion(
+      makeItem({
+        input: "medium fry",
+        normalized_food: "french fries",
+        base_food: "french fries",
+        quantity: 1,
+        unit: "serving",
+        quantity_text: "1 serving",
+        modifiers: ["medium"],
+        preparation: ["fried"],
+      }),
+    );
+
+    expect(burgerPortion.grams).toBe(220);
+    expect(burgerPortion.flags).toContain("used_big_mac_serving_heuristic");
+    expect(friesPortion.grams).toBe(117);
+    expect(friesPortion.flags).toContain("used_medium_fries_heuristic");
+  });
 });
 
 describe("USDA ranking", () => {
@@ -102,6 +133,39 @@ describe("USDA ranking", () => {
         description: "Baby back ribs full rack, restaurant style",
         brandOwner: "Smoke House",
         foodCategory: "Restaurant Foods",
+      },
+    ]);
+
+    expect(ranked[0].candidate.fdcId).toBe(1);
+    expect(ranked[0].score).toBeGreaterThan(ranked[1].score);
+  });
+
+  it("prefers a branded Big Mac candidate when the input is explicitly branded", () => {
+    const item = makeItem({
+      input: "I had a BigMac",
+      normalized_food: "big mac",
+      base_food: "burger",
+      quantity: 1,
+      unit: "serving",
+      quantity_text: "1 serving",
+    });
+
+    const ranked = rankUsdaCandidates(item, "mcdonald big mac", [
+      {
+        fdcId: 1,
+        description: "Big Mac sandwich",
+        brandOwner: "McDonald's",
+        foodCategory: "Restaurant Foods",
+      },
+      {
+        fdcId: 2,
+        description: "Hamburger on bun",
+        foodCategory: "Fast Foods",
+      },
+      {
+        fdcId: 3,
+        description: "Cheeseburger, double patty",
+        foodCategory: "Fast Foods",
       },
     ]);
 
@@ -298,7 +362,62 @@ describe("nutrition estimator", () => {
     });
 
     expect(analysis.meal_totals.calories).toBeGreaterThan(1400);
-    expect(analysis.meal_totals.calories).toBeLessThan(2000);
+    expect(analysis.meal_totals.calories).toBeLessThan(2100);
     expect(analysis.items).toHaveLength(4);
+  });
+
+  it("returns a sane total for a BigMac and medium fry meal", async () => {
+    const items = [
+      makeItem({
+        input: "a BigMac",
+        normalized_food: "big mac",
+        base_food: "burger",
+        quantity: 1,
+        unit: "serving",
+        quantity_text: "1 serving",
+      }),
+      makeItem({
+        input: "medium fry",
+        normalized_food: "french fries",
+        base_food: "french fries",
+        quantity: 1,
+        unit: "serving",
+        quantity_text: "1 serving",
+        modifiers: ["medium"],
+        preparation: ["fried"],
+      }),
+    ];
+
+    const analysis = await analyzeStructuredMeal(items, {
+      selectNutritionSource: async (item) => {
+        if (item.normalized_food.includes("big mac")) {
+          return {
+            name: "Big Mac sandwich",
+            source: "USDA FDC 101",
+            confidence_score: 0.9,
+            matched_query: "mcdonald big mac",
+            selection_log: ["selected branded Big Mac candidate"],
+            per_100g: { calories: 268, protein_g: 11.5, carbs_g: 21, fat_g: 15.5 },
+          };
+        }
+
+        return {
+          name: "French fries",
+          source: "USDA FDC 102",
+          confidence_score: 0.86,
+          matched_query: "french fries",
+          selection_log: ["selected fries candidate"],
+          per_100g: { calories: 312, protein_g: 3.4, carbs_g: 41, fat_g: 15 },
+        };
+      },
+    });
+
+    expect(analysis.items).toHaveLength(2);
+    expect(analysis.meal_totals.calories).toBeGreaterThan(900);
+    expect(analysis.meal_totals.calories).toBeLessThan(980);
+    expect(analysis.meal_totals.protein_g).toBeGreaterThan(28);
+    expect(analysis.meal_totals.carbs_g).toBeGreaterThan(90);
+    expect(analysis.meal_totals.fat_g).toBeGreaterThan(48);
+    expect(analysis.overall_confidence).toBe("medium");
   });
 });

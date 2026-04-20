@@ -47,6 +47,14 @@ const unitAliases: Record<string, string> = {
   links: "link",
   patties: "patty",
   servings: "serving",
+  bowls: "bowl",
+  bowl: "bowl",
+  scoops: "scoop",
+  scoop: "scoop",
+  plates: "plate",
+  plate: "plate",
+  handfuls: "handful",
+  handful: "handful",
 };
 
 const gramUnits: Record<string, number> = {
@@ -149,6 +157,10 @@ function detectFoodProfile(food: string) {
 
   if (value.includes("pizza")) {
     return "pizza";
+  }
+
+  if (value.includes("big mac")) {
+    return "burger";
   }
 
   if (value.includes("mac and cheese") || value.includes("macaroni and cheese")) {
@@ -272,6 +284,66 @@ function countUnitWeight(item: StructuredMealItem) {
   return null;
 }
 
+function servingWeightForProfile(item: StructuredMealItem) {
+  const profile = detectFoodProfile(item.normalized_food);
+  const modifiers = item.modifiers.map((modifier) => modifier.toLowerCase());
+  const input = item.input.toLowerCase();
+
+  if (profile === "fries") {
+    if (modifiers.includes("small") || /\bsmall\b/.test(input)) {
+      return {
+        grams: 71,
+        min: 60,
+        max: 85,
+        note: "Estimated a small fries order at about 71g.",
+        flag: "used_small_fries_heuristic",
+      };
+    }
+
+    if (modifiers.includes("medium") || /\bmedium\b/.test(input)) {
+      return {
+        grams: 117,
+        min: 100,
+        max: 130,
+        note: "Estimated a medium fries order at about 117g.",
+        flag: "used_medium_fries_heuristic",
+      };
+    }
+
+    if (modifiers.includes("large") || /\blarge\b/.test(input)) {
+      return {
+        grams: 154,
+        min: 135,
+        max: 175,
+        note: "Estimated a large fries order at about 154g.",
+        flag: "used_large_fries_heuristic",
+      };
+    }
+  }
+
+  if (profile === "burger") {
+    if (item.normalized_food.includes("big mac")) {
+      return {
+        grams: 220,
+        min: 200,
+        max: 235,
+        note: "Estimated one Big Mac sandwich at about 220g.",
+        flag: "used_big_mac_serving_heuristic",
+      };
+    }
+
+    return {
+      grams: 170,
+      min: 145,
+      max: 200,
+      note: "Estimated one burger serving at about 170g.",
+      flag: "used_burger_serving_heuristic",
+    };
+  }
+
+  return null;
+}
+
 export function estimatePortion(item: StructuredMealItem): PortionEstimate {
   const directUnit = gramUnits[item.unit];
 
@@ -308,6 +380,30 @@ export function estimatePortion(item: StructuredMealItem): PortionEstimate {
       assumption: countWeight.note,
       unit_compatibility: "heuristic",
       flags: [countWeight.flag],
+    };
+  }
+
+  const servingWeight = servingWeightForProfile(item);
+  if (servingWeight && ["serving", "bowl", "plate", "scoop", "handful"].includes(item.unit)) {
+    return {
+      grams: round(item.quantity * servingWeight.grams, 1),
+      min_grams: round(item.quantity * servingWeight.min, 1),
+      max_grams: round(item.quantity * servingWeight.max, 1),
+      assumption: servingWeight.note,
+      unit_compatibility: "heuristic",
+      flags: [servingWeight.flag],
+    };
+  }
+
+  if (item.estimated_grams_hint && ["serving", "bowl", "plate", "scoop", "handful"].includes(item.unit)) {
+    const grams = Math.max(item.estimated_grams_hint, 30);
+    return {
+      grams: round(grams, 1),
+      min_grams: round(grams * 0.8, 1),
+      max_grams: round(grams * 1.2, 1),
+      assumption: "Used the parser's conservative gram estimate for a vague serving-based portion.",
+      unit_compatibility: "heuristic",
+      flags: ["used_model_gram_hint"],
     };
   }
 

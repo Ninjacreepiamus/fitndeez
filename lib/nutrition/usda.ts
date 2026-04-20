@@ -20,6 +20,7 @@ const nutrientAliases = {
 
 const disallowedMealWords = ["combo", "platter", "meal", "rack", "full rack", "slab", "family"];
 const genericBrandWords = ["restaurant", "brand", "chain"];
+const knownBrandTerms = ["big mac", "mcdonald", "mcdonalds", "whopper", "burger king", "wendy", "chick fil a", "chipotle", "taco bell"];
 
 function normalizeText(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
@@ -75,6 +76,11 @@ function getNutrientValue(nutrients: UsdaFoodCandidate["foodNutrients"] = [], al
   return 0;
 }
 
+function hasExplicitBrandSignal(item: StructuredMealItem) {
+  const text = normalizeText([item.input, item.normalized_food, item.base_food, ...item.modifiers].join(" "));
+  return knownBrandTerms.some((term) => text.includes(normalizeText(term)));
+}
+
 function buildSearchQueries(item: StructuredMealItem) {
   const queries = new Set<string>();
   const preparation = item.preparation.join(" ").trim();
@@ -116,10 +122,20 @@ function buildSearchQueries(item: StructuredMealItem) {
     queries.add("cheese pizza");
   }
 
+  if (item.normalized_food.includes("big mac")) {
+    queries.add("mcdonald big mac");
+    queries.add("big mac sandwich");
+    queries.add("double cheeseburger");
+  }
+
+  if (item.normalized_food.includes("french fries")) {
+    queries.add("french fries");
+  }
+
   return [...queries].filter(Boolean);
 }
 
-async function searchUsdaFoods(query: string) {
+async function searchUsdaFoods(query: string, includeBranded = false) {
   const apiKey = process.env.USDA_API_KEY;
 
   if (!apiKey) {
@@ -138,7 +154,7 @@ async function searchUsdaFoods(query: string) {
     body: JSON.stringify({
       query,
       pageSize: 8,
-      dataType: ["Foundation", "SR Legacy", "Survey (FNDDS)"],
+      dataType: includeBranded ? ["Foundation", "SR Legacy", "Survey (FNDDS)", "Branded"] : ["Foundation", "SR Legacy", "Survey (FNDDS)"],
     }),
     cache: "no-store",
   });
@@ -152,6 +168,8 @@ async function searchUsdaFoods(query: string) {
 }
 
 export function rankUsdaCandidates(item: StructuredMealItem, query: string, candidates: UsdaFoodCandidate[]) {
+  const explicitBrandSignal = hasExplicitBrandSignal(item);
+
   return candidates
     .map<RankedUsdaCandidate>((candidate) => {
       const reasons: string[] = [];
@@ -159,6 +177,7 @@ export function rankUsdaCandidates(item: StructuredMealItem, query: string, cand
       const description = normalizeText(candidate.description);
       const descriptionTokens = tokenize(candidate.description);
       const queryTokens = tokenize(item.normalized_food);
+      const brandOwner = normalizeText(candidate.brandOwner ?? "");
 
       reasons.push(`base similarity ${round(score, 1)}`);
 
@@ -185,14 +204,27 @@ export function rankUsdaCandidates(item: StructuredMealItem, query: string, cand
       }
 
       if (!candidate.brandOwner) {
-        score += 6;
-        reasons.push("preferred generic/non-branded entry");
+        if (explicitBrandSignal) {
+          score -= 2;
+          reasons.push("slightly penalized generic entry for explicit branded input");
+        } else {
+          score += 6;
+          reasons.push("preferred generic/non-branded entry");
+        }
+      } else if (explicitBrandSignal) {
+        score += 10;
+        reasons.push("preferred branded entry because the input was explicitly branded");
       } else if (genericBrandWords.some((word) => normalizeText(candidate.brandOwner ?? "").includes(word))) {
         score -= 6;
         reasons.push("penalized restaurant/branded entry");
       } else {
         score -= 4;
         reasons.push("penalized branded entry");
+      }
+
+      if (explicitBrandSignal && knownBrandTerms.some((term) => description.includes(normalizeText(term)) || brandOwner.includes(normalizeText(term)))) {
+        score += 16;
+        reasons.push("explicit brand token matched");
       }
 
       if (
@@ -217,8 +249,13 @@ export function rankUsdaCandidates(item: StructuredMealItem, query: string, cand
       }
 
       if (candidate.foodCategory && normalizeText(candidate.foodCategory).includes("restaurant")) {
-        score -= 8;
-        reasons.push("penalized restaurant-style category");
+        if (explicitBrandSignal) {
+          score += 3;
+          reasons.push("restaurant-style category is acceptable for an explicit branded item");
+        } else {
+          score -= 8;
+          reasons.push("penalized restaurant-style category");
+        }
       }
 
       return {
@@ -234,9 +271,10 @@ export function rankUsdaCandidates(item: StructuredMealItem, query: string, cand
 export async function selectUsdaNutritionSource(item: StructuredMealItem): Promise<SelectedNutritionSource | null> {
   const queries = buildSearchQueries(item);
   const ranked: RankedUsdaCandidate[] = [];
+  const includeBranded = hasExplicitBrandSignal(item);
 
   for (const query of queries) {
-    const candidates = await searchUsdaFoods(query);
+    const candidates = await searchUsdaFoods(query, includeBranded);
     ranked.push(...rankUsdaCandidates(item, query, candidates));
   }
 
