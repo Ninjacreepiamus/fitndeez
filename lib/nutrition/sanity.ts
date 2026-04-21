@@ -18,7 +18,16 @@ function detectFoodProfile(food: string) {
   if (value.includes("pizza")) return "pizza";
   if (value.includes("burger") || value.includes("big mac")) return "burger";
   if (value.includes("mac and cheese") || value.includes("macaroni and cheese")) return "mac_and_cheese";
-  if (value.includes("pasta") || value.includes("spaghetti") || value.includes("penne") || value.includes("macaroni")) return "pasta";
+  if (
+    value.includes("pasta") ||
+    value.includes("spaghetti") ||
+    value.includes("penne") ||
+    value.includes("macaroni") ||
+    value.includes("noodle") ||
+    value.includes("angel hair")
+  ) {
+    return "pasta";
+  }
   return "generic";
 }
 

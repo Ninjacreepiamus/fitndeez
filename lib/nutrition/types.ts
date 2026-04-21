@@ -40,37 +40,6 @@ export type PortionEstimate = {
   flags: string[];
 };
 
-export type UsdaFoodCandidate = {
-  fdcId: number;
-  description: string;
-  brandOwner?: string;
-  dataType?: string;
-  foodCategory?: string;
-  householdServingFullText?: string;
-  servingSize?: number;
-  servingSizeUnit?: string;
-  foodNutrients?: Array<{
-    nutrientName?: string;
-    value?: number;
-  }>;
-};
-
-export type RankedUsdaCandidate = {
-  candidate: UsdaFoodCandidate;
-  score: number;
-  query: string;
-  reasons: string[];
-};
-
-export type SelectedNutritionSource = {
-  name: string;
-  source: string;
-  confidence_score: number;
-  per_100g: NutritionNumbers;
-  selection_log: string[];
-  matched_query: string;
-};
-
 export type NutritionAnalysisItem = {
   input: string;
   normalized_food: string;

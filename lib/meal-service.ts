@@ -1,8 +1,7 @@
 import type { Meal } from "@prisma/client";
 
-import { analyzeStructuredMeal } from "@/lib/nutrition/estimator";
+import { analyzeMealWithOpenAI } from "@/lib/nutrition/openai-estimator";
 import type { MealAnalysis } from "@/lib/nutrition/types";
-import { parseMealInput } from "@/lib/meal-parser";
 import { prisma } from "@/lib/prisma";
 import { round } from "@/lib/utils";
 
@@ -37,8 +36,7 @@ export type SavedMealResponse = Meal & {
 };
 
 async function analyzeMealText(rawInput: string) {
-  const parsedFoods = await parseMealInput(rawInput);
-  const analysis = await analyzeStructuredMeal(parsedFoods);
+  const analysis = await analyzeMealWithOpenAI(rawInput);
 
   for (const item of analysis.items) {
     console.info("[nutrition-estimator]", {

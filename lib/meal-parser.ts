@@ -53,7 +53,7 @@ const vagueServingUnits = new Set(["serving", "bowl", "plate", "scoop", "handful
 const MEAL_PARSER_BASE_INSTRUCTIONS = `
 You are a precision nutrition meal parser.
 
-Your job is to convert a free-text meal description into structured food items for downstream USDA nutrition matching.
+Your job is to convert a free-text meal description into structured food items for downstream nutrition estimation.
 Return JSON only and do not include markdown, prose, or explanations outside the JSON payload.
 
 Output schema:
@@ -335,7 +335,7 @@ Retry guidance:
 
 export async function parseMealInput(rawInput: string): Promise<StructuredMealItem[]> {
   const client = getOpenAIClient();
-  const model = process.env.OPENAI_MODEL || "gpt-5-mini";
+  const model = process.env.OPENAI_NUTRITION_MODEL || "gpt-5.4";
 
   let lastError: unknown;
 

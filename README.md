@@ -1,14 +1,14 @@
 # FitnDeez
 
-AI-powered meal tracking MVP built with Next.js App Router, Tailwind CSS, shadcn-style UI components, Prisma, PostgreSQL, NextAuth, OpenAI meal parsing, and USDA FoodData Central nutrition lookup.
+AI-powered meal tracking MVP built with Next.js App Router, Tailwind CSS, shadcn-style UI components, Prisma, PostgreSQL, NextAuth, and GPT-5.4 meal nutrition estimation.
 
 ## Features
 
 - Email/password registration with bcrypt hashing
 - Google OAuth through NextAuth
 - Natural-language meal logging
-- OpenAI structured parsing into food + quantity data
-- USDA nutrition lookup with fuzzy best-match selection
+- GPT-5.4 structured meal parsing and itemized nutrition estimation
+- Deterministic sanity checks and retry guardrails for implausible estimates
 - User-isolated meal history and daily macro summaries
 - Mobile-first dashboard with sticky bottom navigation
 - Dark/light mode and landing-page QR code for `https://fitness.thejakewilliams.com`
@@ -22,7 +22,6 @@ AI-powered meal tracking MVP built with Next.js App Router, Tailwind CSS, shadcn
 - PostgreSQL
 - NextAuth.js
 - OpenAI Responses API
-- USDA FoodData Central
 
 ## Getting Started
 
@@ -44,8 +43,7 @@ cp .env.example .env.local
 - `NEXTAUTH_URL`
 - `NEXTAUTH_SECRET`
 - `OPENAI_API_KEY`
-- `OPENAI_MODEL` optional, defaults to `gpt-5-mini`
-- `USDA_API_KEY`
+- `OPENAI_NUTRITION_MODEL` optional, defaults to `gpt-5.4`
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
 
@@ -112,9 +110,9 @@ Deployment scripts included:
 ## AI + Nutrition Flow
 
 1. User submits plain-text meal input.
-2. OpenAI parses structured items with quantities and estimated grams.
-3. Each parsed food is searched against USDA FoodData Central.
-4. The best fuzzy match is selected and scaled by grams.
+2. GPT-5.4 returns structured food items, estimated grams, item-level macros, ranges, assumptions, and confidence.
+3. Deterministic sanity checks catch impossible portions, macro mismatches, and extreme meal totals.
+4. If checks fail, the app retries the GPT-5.4 estimate with the sanity flags as correction guidance.
 5. The meal and food entries are saved to PostgreSQL through Prisma.
 
 ## Verification
@@ -129,5 +127,5 @@ Local checks completed:
 
 ## Assumptions
 
-- The spec mentioned Gemini once, but the detailed API flow and required environment variables named OpenAI. This MVP uses OpenAI for the parser to stay consistent with the provided env contract.
-- USDA is treated as the primary nutrition source. If a food cannot be matched, the meal still saves with zeroed nutrition for that entry instead of blocking the user.
+- The spec mentioned Gemini once, but the detailed API flow and required environment variables named OpenAI. This MVP uses GPT-5.4 through the OpenAI Responses API for parsing and nutrition estimation.
+- Nutrition estimates are model-generated and should be treated as practical logging estimates, with confidence/range metadata shown when uncertainty is meaningful.

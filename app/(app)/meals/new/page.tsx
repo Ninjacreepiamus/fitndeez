@@ -10,13 +10,13 @@ export default function AddMealPage() {
           <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">Tips for better accuracy</p>
           <CardTitle className="text-2xl">Describe portions if you know them.</CardTitle>
           <CardDescription>
-            The parser works with vague phrasing, but rough amounts make the USDA match and macro totals better.
+            The estimator works with vague phrasing, but rough amounts make the macro totals better.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 text-sm text-muted-foreground">
           <p>Good: “6 oz salmon, 1 cup jasmine rice, side salad with ranch.”</p>
           <p>Still works: “some fries and a cheeseburger.”</p>
-          <p>If a nutrition match is missing, the meal still saves so you can keep the logging flow moving.</p>
+          <p>Uncertain estimates include ranges and assumptions so you can adjust them later.</p>
         </CardContent>
       </Card>
     </div>

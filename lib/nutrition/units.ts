@@ -167,7 +167,14 @@ function detectFoodProfile(food: string) {
     return "mac_and_cheese";
   }
 
-  if (value.includes("pasta") || value.includes("spaghetti") || value.includes("penne") || value.includes("macaroni")) {
+  if (
+    value.includes("pasta") ||
+    value.includes("spaghetti") ||
+    value.includes("penne") ||
+    value.includes("macaroni") ||
+    value.includes("noodle") ||
+    value.includes("angel hair")
+  ) {
     return "pasta";
   }
 
@@ -187,7 +194,7 @@ function cupWeightForProfile(profile: string) {
     case "mac_and_cheese":
       return { grams: 160, min: 130, max: 190, note: "Used prepared macaroni-and-cheese cup weight." };
     case "pasta":
-      return { grams: 150, min: 125, max: 180, note: "Used prepared pasta cup weight." };
+      return { grams: 150, min: 125, max: 180, note: "Used cooked noodle/prepared pasta cup weight." };
     case "rice":
       return { grams: 158, min: 145, max: 175, note: "Used cooked rice cup weight." };
     case "fries":
